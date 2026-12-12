@@ -8,7 +8,7 @@ group = "li.cil.scannable"
 
 // The mod version. Bumped by one patch digit for every change, so the release
 // tag, the jar name and the GitHub release all agree.
-version = providers.gradleProperty("modVersion").getOrElse("1.0.3-GTNH")
+version = providers.gradleProperty("modVersion").getOrElse("1.0.4-GTNH")
 
 base {
     archivesName.set("scannable-1.7.10")

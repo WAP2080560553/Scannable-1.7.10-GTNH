@@ -106,10 +106,13 @@ public enum GregTechOreAdapter implements OreAdapter {
     private static final Map<String, Integer> CANONICAL_COLORS = new HashMap<>();
 
     static {
-        // Fuels and very dark ores: near-black rather than pure 0x000000, so the
-        // color survives the "0 means unset" check and still reads as black.
-        CANONICAL_COLORS.put("Coal", Integer.valueOf(0x1A1A1A));
-        CANONICAL_COLORS.put("Lignite", Integer.valueOf(0x2B1F14));
+        // Fuels: drawn in sand, not in their own near-black. A black fill over
+        // near-black stone is a no-op in an unlit tunnel, so these two must not
+        // fall back to black even when the config table has no entry for them.
+        // The config defaults use the same values; this table is the safety net
+        // for an installation whose file predates those defaults.
+        CANONICAL_COLORS.put("Coal", Integer.valueOf(0xDBCFA3));
+        CANONICAL_COLORS.put("Lignite", Integer.valueOf(0xB98A5C));
         CANONICAL_COLORS.put("Diamond", Integer.valueOf(0x48E2F0));
         CANONICAL_COLORS.put("Emerald", Integer.valueOf(0x12BA16));
         CANONICAL_COLORS.put("Gold", Integer.valueOf(0xF4C430));

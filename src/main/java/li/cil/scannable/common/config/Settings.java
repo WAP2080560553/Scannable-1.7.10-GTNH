@@ -81,7 +81,15 @@ public final class Settings {
     private static String[] oresRare = {};
     private static String[] statesCommon = {};
     private static String[] statesRare = {};
-    private static String[] oreColors = {
+    /**
+     * Built-in ore color defaults.
+     * <p>
+     * Kept separate from the live {@link #oreColors} table because the live
+     * table is replaced with the on-disk values by {@link #load(File)}; the
+     * defaults have to survive that so missing entries can be re-added on
+     * every load.
+     */
+    private static final String[] DEFAULT_ORE_COLORS = {
         // Coal is drawn in sand rather than in its own color. Black ore is
         // invisible against dark stone in an unlit tunnel no matter how it is
         // rendered: a black fill over a near-black wall is a no-op, and the
@@ -122,6 +130,12 @@ public final class Settings {
         "oreInfusedOrder=0x9FF2DE",
         "oreInfusedEntropy=0x545476"
     };
+
+    /**
+     * The live color table: what is actually on disk, with any default entry
+     * that the file is missing appended by {@link #load(File)}.
+     */
+    private static String[] oreColors = DEFAULT_ORE_COLORS;
 
     private static String[] fluidBlacklist = {};
     private static String[] fluidColors = {"water=0x4275DC", "lava=0xE26723"};
@@ -465,6 +479,22 @@ public final class Settings {
                 oreColors = migratedOreColors;
             }
         }
+        // Runs on every load, not just the upgrade pass. Forge writes list
+        // properties entry by entry and never merges new defaults into a file
+        // that already exists, so a color added to the defaults in a later
+        // version is invisible to every existing installation forever - that is
+        // exactly how lignite ended up falling back to its near-black canonical
+        // color and disappearing. Appending the missing defaults here is the
+        // only way a new default reaches an existing config. A name the player
+        // already has is never touched, so their own colors still win.
+        final String[] filledOreColors = addMissingOreColors(oreColors);
+        if (filledOreColors != oreColors) {
+            final Property property = config.getCategory("scanning").get("oreColors");
+            if (property != null) {
+                property.set(filledOreColors);
+            }
+            oreColors = filledOreColors;
+        }
         fluidBlacklist = config.getStringList("fluidBlacklist", "scanning", fluidBlacklist,
             "Fluid names that may never be scanned.");
         fluidColors = config.getStringList("fluidColors", "scanning", fluidColors,
@@ -499,6 +529,57 @@ public final class Settings {
         }
 
         rebuildDerivedState();
+    }
+
+    /**
+     * Appends every built-in default color whose name is absent from the given
+     * table.
+     * <p>
+     * Forge writes a list property out entry by entry and never merges new
+     * defaults into a file that already exists. A color added to the defaults in
+     * a later version therefore never reaches an existing installation, and the
+     * ore silently keeps whatever fallback color the code has - for lignite that
+     * fallback was a near-black that is invisible against dark stone. Filling in
+     * the gaps on every load is what makes newly introduced defaults visible.
+     * <p>
+     * Only names that are entirely missing are added. A name that is present
+     * keeps the player's value, even if it differs from the default, so an
+     * intentional override is never overwritten.
+     *
+     * @param colors the configured color table.
+     * @return the given table plus the missing defaults, or the same instance
+     *         when nothing was missing.
+     */
+    private static String[] addMissingOreColors(final String[] colors) {
+        if (colors == null) {
+            return DEFAULT_ORE_COLORS.clone();
+        }
+
+        final Set<String> present = new HashSet<>();
+        for (final String entry : colors) {
+            final String name = parseColorName(entry);
+            if (!name.isEmpty()) {
+                present.add(name);
+            }
+        }
+
+        final List<String> missing = new ArrayList<>();
+        for (final String entry : DEFAULT_ORE_COLORS) {
+            final String name = parseColorName(entry);
+            if (!name.isEmpty() && !present.contains(name)) {
+                missing.add(entry);
+            }
+        }
+
+        if (missing.isEmpty()) {
+            return colors;
+        }
+
+        final String[] filled = Arrays.copyOf(colors, colors.length + missing.size());
+        for (int i = 0; i < missing.size(); i++) {
+            filled[colors.length + i] = missing.get(i);
+        }
+        return filled;
     }
 
     /**
