@@ -145,6 +145,14 @@ public final class Settings {
      */
     private static final Pattern ORE_NAME_PATTERN = Pattern.compile("^ore[A-Z].*$");
 
+    /**
+     * Version of the on-disk configuration layout, bumped whenever an existing
+     * file needs one-time migration. 0 means "written before the marker
+     * existed", which is what {@link #load(File)} uses to detect configs from
+     * 1.0.0-1.0.3.
+     */
+    private static final int CONFIG_VERSION = 1;
+
     /** Result of {@link #classifyOre(String)}: not an ore. */
     public static final int ORE_CLASS_NONE = 0;
     /** Result of {@link #classifyOre(String)}: a common ore. */
@@ -371,9 +379,29 @@ public final class Settings {
         final Configuration config = new Configuration(configFile);
         config.load();
 
+        // A config written by 1.0.0-1.0.3 has no version marker. Those versions
+        // defaulted to energy, so every existing file says useEnergy=true, and
+        // simply changing the default would leave every upgrading player on the
+        // old cost model forever. The absence of the marker is what identifies
+        // such a file; the marker is written immediately afterwards, so the
+        // migration runs exactly once and later edits to useEnergy stick.
+        final boolean legacyConfig = !config.hasKey("configVersion", Configuration.CATEGORY_GENERAL);
+        final int configVersion = config.getInt("configVersion", Configuration.CATEGORY_GENERAL, CONFIG_VERSION, 0, Integer.MAX_VALUE,
+            "Internal version of this configuration file. Do not edit; it drives one-time migrations.");
+        final boolean migrating = legacyConfig || configVersion < CONFIG_VERSION;
+
         useEnergy = config.getBoolean("useEnergy", Configuration.CATEGORY_GENERAL, useEnergy,
             "Whether the scanner should consume energy (RF/EU) when scanning. " +
             "When false (the default) a scan costs hunger instead: see scanFoodCost and scanHealthCost.");
+
+        if (migrating) {
+            // 1.0.0-1.0.3 wrote their energy default ("true") into every file
+            // they generated, so an existing true is almost certainly not a
+            // deliberate choice - the config never offered another option. A
+            // player who really wants energy can set it again now that the
+            // marker below exists and stops this from running a second time.
+            useEnergy = false;
+        }
 
         scanFoodCost = config.getInt("scanFoodCost", "cost", scanFoodCost, 0, 5,
             "Hunger drained by one scan when useEnergy is false, in drumstick icons (0..5). " +
@@ -451,6 +479,13 @@ public final class Settings {
             "Whether GregTech ores should be supported by the ore scanner module.");
         gregTechOreBlacklist = config.getStringList("gregTechOreBlacklist", "integration", gregTechOreBlacklist,
             "GregTech materials that should not be scanned, by material name (e.g. 'Iron').");
+
+        if (migrating) {
+            // getInt above already created the marker property with the current
+            // version; only useEnergy still holds the value read from the old
+            // file and has to be written back as the new default.
+            config.get(Configuration.CATEGORY_GENERAL, "useEnergy", false).set(useEnergy);
+        }
 
         if (config.hasChanged()) {
             config.save();
