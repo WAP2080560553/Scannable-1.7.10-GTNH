@@ -385,7 +385,7 @@ public final class Settings {
         // old cost model forever. The absence of the marker is what identifies
         // such a file; the marker is written immediately afterwards, so the
         // migration runs exactly once and later edits to useEnergy stick.
-        final boolean legacyConfig = !config.hasKey("configVersion", Configuration.CATEGORY_GENERAL);
+        final boolean legacyConfig = !config.hasKey(Configuration.CATEGORY_GENERAL, "configVersion");
         final int configVersion = config.getInt("configVersion", Configuration.CATEGORY_GENERAL, CONFIG_VERSION, 0, Integer.MAX_VALUE,
             "Internal version of this configuration file. Do not edit; it drives one-time migrations.");
         final boolean migrating = legacyConfig || configVersion < CONFIG_VERSION;
@@ -481,10 +481,14 @@ public final class Settings {
             "GregTech materials that should not be scanned, by material name (e.g. 'Iron').");
 
         if (migrating) {
-            // getInt above already created the marker property with the current
-            // version; only useEnergy still holds the value read from the old
-            // file and has to be written back as the new default.
+            // Write the migrated value and the marker unconditionally. Relying
+            // on hasChanged() would be wrong here: if nothing else in the file
+            // changed, the migration would silently not be persisted and would
+            // force useEnergy back to false on every single launch, making the
+            // energy mode impossible to turn on.
             config.get(Configuration.CATEGORY_GENERAL, "useEnergy", false).set(useEnergy);
+            config.get(Configuration.CATEGORY_GENERAL, "configVersion", CONFIG_VERSION).set(CONFIG_VERSION);
+            config.save();
         }
 
         if (config.hasChanged()) {
