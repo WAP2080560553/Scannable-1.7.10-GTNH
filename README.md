@@ -21,9 +21,10 @@ and keeps the original MIT license.
   GT's own `ore.mix.*` names.
 - **Dark ore visibility.** Ores whose color is nearly black — barren coal,
   lignite — used to be invisible against dark stone: a black fill over dark grey
-  is a no-op at any alpha. Dark results now get a brighter rim computed from
-  their own hue, a higher fill alpha, and a thicker outline, so coal reads as
-  dark grey rather than disappearing.
+  is a no-op at any alpha. Dark results now get a near-white rim computed from
+  their own hue, a near-opaque fill and a wider outline drawn in its own pass, so
+  coal and poor coal read as a solid black volume with a bright edge instead of
+  disappearing.
 - **Scan results no longer vanish.** Results are released in waves driven by
   time rather than by a flag that the charging state could clear, and charging
   no longer cancels an in-flight scan.

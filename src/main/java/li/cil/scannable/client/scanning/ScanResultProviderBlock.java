@@ -88,21 +88,40 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
     private static final float DARK_COLOR_LUMINANCE = 0.35f;
 
     /**
-     * Luminance the rim of a dark result is raised to. Chosen to sit clearly
-     * above unlit stone (roughly 0.1-0.2) without becoming a glaring white
-     * outline that would swamp the color it is meant to identify.
+     * Luminance the rim of a dark result is raised to.
+     * <p>
+     * This is deliberately close to white. At the previous 0.62 the rim was a
+     * mid grey, which is itself close to the value of lit stone and read as
+     * "another grey box" rather than as the outline of a black ore. Pushing it
+     * to near-white is what turns the result into a readable pair: a black
+     * interior bounded by a bright rim. The rim keeps the ore's hue, so coal
+     * stays a neutral white-grey while a dark red ore gets a warm rim.
      */
-    private static final float DARK_COLOR_RIM_LUMINANCE = 0.62f;
+    private static final float DARK_COLOR_RIM_LUMINANCE = 0.95f;
 
     /**
-     * Alpha used for the fill of a dark result. Densifying the fill is what
-     * makes the interior of a coal vein read as a solid volume rather than as
-     * slightly darker stone; the outline below is what makes its edge visible.
+     * Alpha used for the fill of a dark result.
+     * <p>
+     * Nearly opaque on purpose. A translucent black fill does not read as
+     * black: the blend pulls the stone behind it down by only a fraction, so
+     * coal looked like "stone with a slight shadow". At 0.95 the interior is
+     * essentially solid black, which is the color the player is meant to see,
+     * and the bright rim below supplies the contrast that makes the silhouette
+     * legible against lit and unlit terrain alike.
      */
-    private static final float DARK_FILL_ALPHA = 0.55f;
+    private static final float DARK_FILL_ALPHA = 0.95f;
 
     /** Line width used for the outline pass; 1px edges vanish at scan range. */
     private static final float OUTLINE_WIDTH = 2f;
+
+    /**
+     * Line width used for the outline of a dark result.
+     * <p>
+     * One pixel wider than the regular outline: for a dark ore the rim is the
+     * only thing that identifies the shape, so it is given more screen space
+     * than the decorative outline of a bright ore needs.
+     */
+    private static final float DARK_OUTLINE_WIDTH = 3f;
 
     /**
      * Upper bound for the number of tracked clusters per block state. Without a
@@ -884,22 +903,45 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
         // single-pixel line is thin enough to disappear into the terrain noise
         // - which matters most for dark ores, whose outline is the only part
         // that is visible at all.
+        //
+        // Two passes, because a dark result gets a wider line than the rest and
+        // the line width is global GL state: it cannot be varied inside one
+        // draw call. The regular results are drawn first and the dark ones on
+        // top, so a dark ore is never buried under a neighbouring bright one.
+        int rootsDrawn = 0;
+
         GL11.glLineWidth(OUTLINE_WIDTH);
         buffer.startDrawing(GL11.GL_LINES);
-        int rootsDrawn = 0;
         for (final ScanResult result : results) {
             if (!(result instanceof ScanResultBlock)) {
                 continue;
             }
 
             final ScanResultBlock resultBlock = (ScanResultBlock) result;
-            if (!resultBlock.isRoot()) {
+            if (!resultBlock.isRoot() || isDarkColor(resultBlock.getColor())) {
                 continue;
             }
             drawOutline(resultBlock, buffer);
             rootsDrawn++;
         }
         buffer.draw();
+
+        GL11.glLineWidth(DARK_OUTLINE_WIDTH);
+        buffer.startDrawing(GL11.GL_LINES);
+        for (final ScanResult result : results) {
+            if (!(result instanceof ScanResultBlock)) {
+                continue;
+            }
+
+            final ScanResultBlock resultBlock = (ScanResultBlock) result;
+            if (!resultBlock.isRoot() || !isDarkColor(resultBlock.getColor())) {
+                continue;
+            }
+            drawOutline(resultBlock, buffer);
+            rootsDrawn++;
+        }
+        buffer.draw();
+
         GL11.glLineWidth(1f);
         diagRootsDrawn += rootsDrawn;
 
