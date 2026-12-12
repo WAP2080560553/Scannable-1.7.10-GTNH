@@ -32,6 +32,12 @@ import java.util.List;
     @Optional.Interface(iface = "ic2.api.item.IElectricItem", modid = "IC2")
 })
 public class ItemScanner extends Item implements cofh.api.energy.IEnergyContainerItem, ic2.api.item.IElectricItem {
+    /**
+     * {@link net.minecraft.util.FoodStats} units per drumstick icon. The bar is
+     * 20 units for ten icons, so one icon is two units.
+     */
+    private static final int FOOD_UNITS_PER_ICON = 2;
+
     public ItemScanner() {
         setMaxStackSize(1);
         setMaxDamage(0);
@@ -48,6 +54,15 @@ public class ItemScanner extends Item implements cofh.api.energy.IEnergyContaine
         if (Settings.useEnergy()) {
             final EnergyStorageScanner energy = getEnergyStorage(stack);
             tooltip.add(StatCollector.translateToLocalFormatted(Constants.TOOLTIP_SCANNER_ENERGY, energy.getEnergyStored(), energy.getMaxEnergyStored()));
+        } else {
+            // Hunger is the cost, so show it where the energy bar would be. The
+            // configured value is already in drumstick icons, which is the unit
+            // the hunger bar is drawn in; health is stored in half hearts.
+            final int food = Settings.getScanFoodCost();
+            if (food > 0) {
+                tooltip.add(StatCollector.translateToLocalFormatted(Constants.TOOLTIP_SCANNER_FOOD_COST, food));
+            }
+            tooltip.add(StatCollector.translateToLocalFormatted(Constants.TOOLTIP_SCANNER_HEALTH_COST, Settings.getScanHealthCost() / 2f));
         }
     }
 
@@ -197,7 +212,12 @@ public class ItemScanner extends Item implements cofh.api.energy.IEnergyContaine
     }
 
     private static boolean tryConsumeEnergy(final EntityPlayer player, final ItemStack stack, final List<ItemStack> modules, final boolean simulate) {
-        if (!Settings.useEnergy() || player.capabilities.isCreativeMode) {
+        if (!Settings.useEnergy()) {
+            // Hunger mode: the cost is always affordable, because running out of
+            // hunger falls back to taking damage instead of refusing the scan.
+            return tryConsumeFood(player, simulate);
+        }
+        if (player.capabilities.isCreativeMode) {
             return true;
         }
 
@@ -218,6 +238,52 @@ public class ItemScanner extends Item implements cofh.api.energy.IEnergyContaine
             storage.extractEnergy(totalCost, false);
             storage.writeToNBT(stack);
             player.inventory.markDirty();
+        }
+        return true;
+    }
+
+    /**
+     * Pays for a scan with hunger, falling back to health when the player is too
+     * hungry to afford it.
+     * <p>
+     * Always returns {@code true}: unlike energy, this cost can never make a
+     * scan impossible, so a player who is starving is not locked out of the
+     * scanner - they simply pay in hearts.
+     *
+     * @param simulate when {@code true}, nothing is actually deducted; used to
+     *                 decide up front whether a scan may start.
+     */
+    private static boolean tryConsumeFood(final EntityPlayer player, final boolean simulate) {
+        if (player.capabilities.isCreativeMode || player.worldObj.isRemote) {
+            // Damage and hunger are server state; the client only mirrors it.
+            // Applying them on both sides would double-charge the player.
+            return true;
+        }
+
+        final int foodCost = Settings.getScanFoodCost() * FOOD_UNITS_PER_ICON;
+        final net.minecraft.util.FoodStats foodStats = player.getFoodStats();
+        if (foodCost <= 0 || foodStats.getFoodLevel() >= foodCost) {
+            if (!simulate && foodCost > 0) {
+                foodStats.setFoodLevel(foodStats.getFoodLevel() - foodCost);
+                // No explicit sync: EntityPlayerMP compares its cached food
+                // level against FoodStats every tick and sends the health packet
+                // when they differ, so the bar updates on its own.
+            }
+            return true;
+        }
+
+        if (simulate) {
+            return true;
+        }
+
+        // Not enough hunger: pay in hearts instead. The damage is capped so the
+        // scanner can never kill the player - leaving half a heart is the
+        // difference between "expensive" and "a trap".
+        final int damage = Settings.getScanHealthCost();
+        final float health = player.getHealth();
+        final float allowed = Math.max(0f, health - 1f);
+        if (allowed > 0f) {
+            player.attackEntityFrom(net.minecraft.util.DamageSource.magic, Math.min(damage, allowed));
         }
         return true;
     }

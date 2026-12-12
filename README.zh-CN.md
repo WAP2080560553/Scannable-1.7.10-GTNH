@@ -37,7 +37,7 @@ Scannable 添加了一个扫描仪物品和一组扫描模块。使用扫描仪�
 
 每个版本都由 GitHub Actions 构建，并附在带标签的 Release 上：
 
-- 标签与版本号一致：`1.0.0-GTNH`、`1.0.1-GTNH`、`1.0.2-GTNH`……
+- 标签与版本号一致：`1.0.1-GTNH`、`1.0.2-GTNH`、`1.0.3-GTNH`……
 - 每次改动后末位数字加一；jar 文件名带同样的版本号，下载到的文件与发布标签始终对应。
 - 每个版本的说明是该次改动的简单总结。
 
@@ -54,7 +54,7 @@ Scannable 添加了一个扫描仪物品和一组扫描模块。使用扫描仪�
 - `-PgtnhModsDir="<你的 GTNH mods 目录>"` 直接对真实 jar 编译，编译类路径与运行时完全一致。
 - 不提供该目录时，格雷科技与 GTNHLib 从公开的 GTNH Maven 拉取，CoFH Core / IC2 使用 `stubs/` 中的编译期桩。桩代码不会被打进 jar。
 
-要构建指定版本，传入版本号即可：`./gradlew build -PmodVersion=1.0.2-GTNH`。
+要构建指定版本，传入版本号即可：`./gradlew build -PmodVersion=1.0.3-GTNH`。
 
 ## 协议
 

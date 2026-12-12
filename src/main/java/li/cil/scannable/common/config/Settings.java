@@ -29,7 +29,7 @@ public final class Settings {
     // --------------------------------------------------------------------- //
     // Energy
 
-    private static boolean useEnergy = true;
+    private static boolean useEnergy = false;
     private static int energyCapacityScanner = 5000;
 
     private static int energyCostModuleRange = 100;
@@ -42,6 +42,30 @@ public final class Settings {
     private static int energyCostModuleBlock = 100;
     private static int energyCostModuleFluid = 50;
     private static int energyCostModuleEntity = 75;
+
+    // --------------------------------------------------------------------- //
+    // Food cost
+
+    /**
+     * How much hunger one scan drains when the scanner is not configured to run
+     * on energy, in drumstick icons.
+     * <p>
+     * Hunger is the default cost, because a GTNH player usually has a full
+     * hunger bar and no charged scanner, and the scanner is a convenience item
+     * rather than a tool that should need its own power infrastructure.
+     * {@link net.minecraft.util.FoodStats} counts 20 units for a full bar and
+     * two units per drumstick icon, so this is doubled when it is applied.
+     */
+    private static int scanFoodCost = 1;
+
+    /**
+     * How many half hearts a scan costs when the player does not have enough
+     * hunger to pay {@link #scanFoodCost}.
+     * <p>
+     * Stored in half hearts (the unit {@code EntityPlayer.attackEntityFrom}
+     * works in), so 1 is half a heart and 9 is the full 4.5 hearts.
+     */
+    private static int scanHealthCost = 1;
 
     // --------------------------------------------------------------------- //
     // Scanning
@@ -58,7 +82,16 @@ public final class Settings {
     private static String[] statesCommon = {};
     private static String[] statesRare = {};
     private static String[] oreColors = {
-        "oreCoal=0x433E3B",
+        // Coal is drawn in sand rather than in its own color. Black ore is
+        // invisible against dark stone in an unlit tunnel no matter how it is
+        // rendered: a black fill over a near-black wall is a no-op, and the
+        // bright-rim workaround tried in 1.0.1/1.0.2 turned every coal vein into
+        // a glaring white box that dominated the screen. Colouring it the way
+        // sand is coloured solves the problem at the source - the result is a
+        // light, warm block that reads instantly as "something is here" without
+        // any special-case rendering.
+        "oreCoal=0xDBCFA3",
+        "oreLignite=0xB98A5C",
         "oreIron=0xA17951",
         "oreGold=0xF4F71F",
         "oreLapis=0x4863F0",
@@ -174,6 +207,22 @@ public final class Settings {
 
     public static int getEnergyCostModuleEntity() {
         return energyCostModuleEntity;
+    }
+
+    /**
+     * Hunger drained by one scan, in half drumsticks ({@code FoodStats} units).
+     * Only used when {@link #useEnergy()} is {@code false}.
+     */
+    public static int getScanFoodCost() {
+        return scanFoodCost;
+    }
+
+    /**
+     * Damage taken when a scan cannot be paid with hunger, in half hearts.
+     * Only used when {@link #useEnergy()} is {@code false}.
+     */
+    public static int getScanHealthCost() {
+        return scanHealthCost;
     }
 
     public static int getBaseScanRadius() {
@@ -323,7 +372,15 @@ public final class Settings {
         config.load();
 
         useEnergy = config.getBoolean("useEnergy", Configuration.CATEGORY_GENERAL, useEnergy,
-            "Whether the scanner should consume energy when scanning.");
+            "Whether the scanner should consume energy (RF/EU) when scanning. " +
+            "When false (the default) a scan costs hunger instead: see scanFoodCost and scanHealthCost.");
+
+        scanFoodCost = config.getInt("scanFoodCost", "cost", scanFoodCost, 0, 5,
+            "Hunger drained by one scan when useEnergy is false, in drumstick icons (0..5). " +
+            "0 makes scans free as long as the player is not starving.");
+        scanHealthCost = config.getInt("scanHealthCost", "cost", scanHealthCost, 1, 9,
+            "Half hearts of damage taken by one scan when the player's hunger is too low to pay scanFoodCost " +
+            "(1..9, i.e. 0.5 to 4.5 hearts).");
 
         energyCapacityScanner = config.getInt("energyCapacityScanner", "energy", energyCapacityScanner, 0, Integer.MAX_VALUE,
             "The maximum amount of energy (RF) the scanner can store.");
@@ -367,6 +424,16 @@ public final class Settings {
             "Block states considered rare, in the form 'modid:name[property=value,...]'.");
         oreColors = config.getStringList("oreColors", "scanning", oreColors,
             "Colors used for ores, in the form 'oreName=0xRRGGBB'.");
+        final String[] migratedOreColors = migrateOreColors(oreColors);
+        if (migratedOreColors != oreColors) {
+            // Write the migrated table back, so the file the player sees matches
+            // what the mod is using and the rewrite happens only once.
+            final Property property = config.getCategory("scanning").get("oreColors");
+            if (property != null) {
+                property.set(migratedOreColors);
+            }
+            oreColors = migratedOreColors;
+        }
         fluidBlacklist = config.getStringList("fluidBlacklist", "scanning", fluidBlacklist,
             "Fluid names that may never be scanned.");
         fluidColors = config.getStringList("fluidColors", "scanning", fluidColors,
@@ -390,6 +457,53 @@ public final class Settings {
         }
 
         rebuildDerivedState();
+    }
+
+    /**
+     * Brings an existing configuration file up to the current defaults for the
+     * colors that changed meaning between versions.
+     * <p>
+     * Forge writes every entry of a list property into the file, so a config
+     * generated by 1.0.0-1.0.2 keeps its old {@code oreCoal=0x433E3B} forever
+     * and the new sand color would never reach an existing installation. Only
+     * the exact old default is rewritten: a color the player picked themselves
+     * is left alone.
+     *
+     * @param colors the configured color table.
+     * @return the same table with superseded defaults replaced.
+     */
+    private static String[] migrateOreColors(final String[] colors) {
+        if (colors == null) {
+            return new String[0];
+        }
+
+        boolean changed = false;
+        final String[] migrated = new String[colors.length];
+        for (int i = 0; i < colors.length; i++) {
+            final String entry = colors[i];
+            migrated[i] = entry;
+            if (entry == null) {
+                continue;
+            }
+
+            final String name = parseColorName(entry);
+            final int[] parsed = parseColorEntry(entry);
+            if (parsed == null) {
+                continue;
+            }
+
+            // Coal used to be near-black, which is exactly the color that could
+            // not be seen. Lignite had a similar brown-black that read as stone.
+            if ("oreCoal".equals(name) && parsed[0] == 0x433E3B) {
+                migrated[i] = "oreCoal=0xDBCFA3";
+                changed = true;
+            } else if ("oreLignite".equals(name) && parsed[0] == 0x2B1F14) {
+                migrated[i] = "oreLignite=0xB98A5C";
+                changed = true;
+            }
+        }
+
+        return changed ? migrated : colors;
     }
 
     /**
@@ -488,6 +602,9 @@ public final class Settings {
         energyCostModuleFluid = settings.energyCostModuleFluid;
         energyCostModuleEntity = settings.energyCostModuleEntity;
 
+        scanFoodCost = settings.scanFoodCost;
+        scanHealthCost = settings.scanHealthCost;
+
         baseScanRadius = settings.baseScanRadius;
 
         blockBlacklist = settings.blockBlacklist;
@@ -522,6 +639,8 @@ public final class Settings {
         settings.energyCostModuleBlock = energyCostModuleBlock;
         settings.energyCostModuleFluid = energyCostModuleFluid;
         settings.energyCostModuleEntity = energyCostModuleEntity;
+        settings.scanFoodCost = scanFoodCost;
+        settings.scanHealthCost = scanHealthCost;
         settings.baseScanRadius = baseScanRadius;
         settings.blockBlacklist = blockBlacklist;
         settings.oreBlacklist = oreBlacklist;

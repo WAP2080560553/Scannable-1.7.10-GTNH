@@ -85,6 +85,8 @@ public final class Constants {
 
     public static final String TOOLTIP_SCANNER = "tooltip.scannable.scanner";
     public static final String TOOLTIP_SCANNER_ENERGY = "tooltip.scannable.scanner.energy";
+    public static final String TOOLTIP_SCANNER_FOOD_COST = "tooltip.scannable.scanner.food_cost";
+    public static final String TOOLTIP_SCANNER_HEALTH_COST = "tooltip.scannable.scanner.health_cost";
     public static final String TOOLTIP_MODULE_ENERGY_COST = "tooltip.scannable.module.energy_cost";
     public static final String TOOLTIP_MODULE_RANGE = "tooltip.scannable.module_range";
     public static final String TOOLTIP_MODULE_ANIMAL = "tooltip.scannable.module_animal";

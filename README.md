@@ -52,7 +52,7 @@ detected at runtime.
 
 Every release is built by GitHub Actions and attached to a tagged release:
 
-- Tag and version both follow `1.0.0-GTNH`, `1.0.1-GTNH`, `1.0.2-GTNH`, …
+- Tag and version both follow `1.0.1-GTNH`, `1.0.2-GTNH`, `1.0.3-GTNH`, …
 - The patch digit goes up by one for every change; the jar name carries the same
   version, so a downloaded file always matches its release tag.
 - Each release description summarizes what changed since the previous one.
@@ -76,7 +76,7 @@ ways, and either works on its own:
   Maven, and CoFH Core / IC2 fall back to compile-only stubs in `stubs/`. The
   stubs are never packaged into the jar.
 
-To build a specific version, pass it in: `./gradlew build -PmodVersion=1.0.2-GTNH`.
+To build a specific version, pass it in: `./gradlew build -PmodVersion=1.0.3-GTNH`.
 
 ## License
 

@@ -15,6 +15,8 @@ item.scannable.module_entity.name=扫描模块：实体
 
 tooltip.scannable.scanner=§8用于扫描附近有趣的东西。
 tooltip.scannable.scanner.energy=§7能量：§f%s/%s
+tooltip.scannable.scanner.food_cost=§7饱食度消耗：§a%s 格
+tooltip.scannable.scanner.health_cost=§7饱食度不足时：§c%s 颗心
 tooltip.scannable.module.energy_cost=§7能量消耗：§a%s
 tooltip.scannable.module_range=§7增加扫描的范围。
 tooltip.scannable.module_animal=§7检测动物（非敌对性生物）。
@@ -59,3 +61,5 @@ config.scannable.fluidBlacklist=黑名单：流体
 config.scannable.fluidColors=流体颜色
 config.scannable.enableGregTechOres=启用 GregTech 矿石支持
 config.scannable.gregTechOreBlacklist=黑名单：GregTech 矿石
+config.scannable.scanFoodCost=饱食度消耗：扫描器
+config.scannable.scanHealthCost=生命消耗：扫描器（饱食度不足时）

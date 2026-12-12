@@ -15,6 +15,8 @@ item.scannable.module_entity.name=Scanner Module: Entity
 
 tooltip.scannable.scanner=§8Use to scan for nearby points of interest.
 tooltip.scannable.scanner.energy=§7Energy: §f%s/%s
+tooltip.scannable.scanner.food_cost=§7Hunger cost: §a%s drumstick(s)
+tooltip.scannable.scanner.health_cost=§7If too hungry: §c%s ♥
 tooltip.scannable.module.energy_cost=§7Energy cost: §a%s
 tooltip.scannable.module_range=§7Increase the range of scans.
 tooltip.scannable.module_animal=§7Detects animals (non hostile mobs).
@@ -66,3 +68,5 @@ config.scannable.logBlockDropLookupFailures=Log item lookup failures
 
 config.scannable.enableGregTechOres=Enable GregTech Ores
 config.scannable.gregTechOreBlacklist=Blacklist: GregTech Ores
+config.scannable.scanFoodCost=Hunger Cost: Scanner
+config.scannable.scanHealthCost=Health Cost: Scanner (when starving)

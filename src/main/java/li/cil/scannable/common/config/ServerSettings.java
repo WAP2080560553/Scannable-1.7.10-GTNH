@@ -19,6 +19,8 @@ public final class ServerSettings {
     public int energyCostModuleBlock;
     public int energyCostModuleFluid;
     public int energyCostModuleEntity;
+    public int scanFoodCost;
+    public int scanHealthCost;
     public int baseScanRadius;
     public String[] blockBlacklist;
     public String[] oreBlacklist;
@@ -45,6 +47,8 @@ public final class ServerSettings {
         buffer.writeInt(energyCostModuleBlock);
         buffer.writeInt(energyCostModuleFluid);
         buffer.writeInt(energyCostModuleEntity);
+        buffer.writeInt(scanFoodCost);
+        buffer.writeInt(scanHealthCost);
         buffer.writeInt(baseScanRadius);
         writeStrings(buffer, blockBlacklist);
         writeStrings(buffer, oreBlacklist);
@@ -73,6 +77,8 @@ public final class ServerSettings {
         settings.energyCostModuleBlock = buffer.readInt();
         settings.energyCostModuleFluid = buffer.readInt();
         settings.energyCostModuleEntity = buffer.readInt();
+        settings.scanFoodCost = buffer.readInt();
+        settings.scanHealthCost = buffer.readInt();
         settings.baseScanRadius = buffer.readInt();
         settings.blockBlacklist = readStrings(buffer);
         settings.oreBlacklist = readStrings(buffer);

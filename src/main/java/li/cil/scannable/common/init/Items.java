@@ -63,16 +63,26 @@ public final class Items {
     }
 
     public static void addRecipes() {
-        // Scanner
+        // Scanner.
+        //
+        // The three metal slots use GregTech's metals rather than the vanilla
+        // ones, which is what makes the scanner feel like part of a GTNH pack
+        // instead of a mod that dropped in from a different game: copper for
+        // the casing, tin for the solder, bronze for the frame. The ore
+        // dictionary names are used so the recipe still accepts whatever
+        // variant the pack provides, and each one falls back to its vanilla
+        // counterpart if GregTech (or another mod supplying that metal) is
+        // absent - a recipe that silently cannot be crafted is worse than one
+        // made of iron and gold.
         GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(scanner),
             "I I",
             "BRB",
             "GQG",
-            'I', "ingotIron",
+            'I', oreOr("ingotCopper", "ingotIron"),
             'B', Blocks.iron_bars,
             'R', "dustRedstone",
-            'G', "ingotGold",
-            'Q', "gemQuartz"));
+            'G', oreOr("ingotTin", "ingotGold"),
+            'Q', oreOr("ingotBronze", "gemQuartz")));
 
         // Blank module
         GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(moduleBlank, 2),
@@ -96,6 +106,24 @@ public final class Items {
     }
 
     // --------------------------------------------------------------------- //
+
+    /**
+     * An ore dictionary ingredient that degrades gracefully.
+     * <p>
+     * {@code ShapedOreRecipe} accepts a list of alternatives, but an empty
+     * alternative list makes the recipe uncraftable. Since the GregTech metals
+     * are only present when GregTech is installed, the preferred name is
+     * checked first and the fallback is used when nothing registered it - which
+     * is also why the ore dictionary is consulted at recipe-registration time
+     * rather than trusted blindly.
+     *
+     * @param preferred the ore dictionary name to use when it exists.
+     * @param fallback  the name to use otherwise.
+     * @return the ingredient to hand to the recipe.
+     */
+    private static Object oreOr(final String preferred, final String fallback) {
+        return net.minecraftforge.oredict.OreDictionary.getOres(preferred).isEmpty() ? fallback : preferred;
+    }
 
     public static boolean isScanner(final ItemStack stack) {
         return isItem(stack, scanner);

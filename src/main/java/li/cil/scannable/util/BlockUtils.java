@@ -17,10 +17,18 @@ public final class BlockUtils {
 
     /**
      * Best-effort lookup of the item stack corresponding to a block/metadata pair.
+     * <p>
+     * The metadata is used exactly as passed in. An earlier version tried to
+     * "resolve" it through the world, but it did so at the origin - so a
+     * GregTech ore clicked at (200, 30, -400) was looked up as whatever sits at
+     * (0, 0, 0), usually air, and every GT ore reported itself as the empty
+     * material. Callers always know the metadata of the block they mean (the
+     * scan loop reads it from the world, the block module stores it in NBT), so
+     * there is nothing to resolve.
      *
      * @param block the block, may be {@code null}.
      * @param meta  the metadata of the block.
-     * @param world the world, used to resolve the block's actual metadata.
+     * @param world unused; kept for binary compatibility with existing callers.
      * @return the item stack, or {@code null} if none could be resolved.
      */
     @Nullable
@@ -29,16 +37,9 @@ public final class BlockUtils {
             return null;
         }
 
-        final int actualMeta;
-        if (world != null) {
-            actualMeta = block.getDamageValue(world, 0, 0, 0);
-        } else {
-            actualMeta = meta;
-        }
-
         final Item item = Item.getItemFromBlock(block);
         if (item != null) {
-            return new ItemStack(item, 1, actualMeta);
+            return new ItemStack(item, 1, meta);
         }
 
         // Fall back to the dropped item, which covers blocks without an item form.
