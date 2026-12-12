@@ -19,9 +19,11 @@ and keeps the original MIT license.
   dictionaries, so scanner results follow GT's material naming and colors
   instead of vanilla ore blocks. Ore variants (normal / small / rare) map to
   GT's own `ore.mix.*` names.
-- **Opaque outline.** Results are drawn with an opaque wireframe on top of the
-  translucent fill, so they stay visible even where the fill is dropped by
-  shaders.
+- **Dark ore visibility.** Ores whose color is nearly black — barren coal,
+  lignite — used to be invisible against dark stone: a black fill over dark grey
+  is a no-op at any alpha. Dark results now get a brighter rim computed from
+  their own hue, a higher fill alpha, and a thicker outline, so coal reads as
+  dark grey rather than disappearing.
 - **Scan results no longer vanish.** Results are released in waves driven by
   time rather than by a flag that the charging state could clear, and charging
   no longer cancels an in-flight scan.

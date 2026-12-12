@@ -74,6 +74,37 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
     private static final float STATE_SCANNED_ALPHA = 0.7f;
 
     /**
+     * Relative luminance (0..1) below which an ore color counts as "dark".
+     * <p>
+     * Dark ores need different treatment than the rest. A black box blended
+     * over dark stone is a no-op whatever its alpha: at alpha 0.25 over a wall
+     * of roughly RGB(30,30,30), coal at RGB(26,26,26) lands on RGB(29,29,29),
+     * which is indistinguishable from the wall. Raising the alpha does not help
+     * either - the blend simply converges on the color of the background. The
+     * only part of a dark result that can be seen in an unlit tunnel is its
+     * rim, so dark colors get a high-contrast rim instead of the slight
+     * brightening everything else gets.
+     */
+    private static final float DARK_COLOR_LUMINANCE = 0.35f;
+
+    /**
+     * Luminance the rim of a dark result is raised to. Chosen to sit clearly
+     * above unlit stone (roughly 0.1-0.2) without becoming a glaring white
+     * outline that would swamp the color it is meant to identify.
+     */
+    private static final float DARK_COLOR_RIM_LUMINANCE = 0.62f;
+
+    /**
+     * Alpha used for the fill of a dark result. Densifying the fill is what
+     * makes the interior of a coal vein read as a solid volume rather than as
+     * slightly darker stone; the outline below is what makes its edge visible.
+     */
+    private static final float DARK_FILL_ALPHA = 0.55f;
+
+    /** Line width used for the outline pass; 1px edges vanish at scan range. */
+    private static final float OUTLINE_WIDTH = 2f;
+
+    /**
      * Upper bound for the number of tracked clusters per block state. Without a
      * cap, a scan of a large area containing a very common block could degrade
      * into quadratic behaviour. Results beyond the cap are still reported, they
@@ -848,6 +879,12 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
         // does not depend on blending or the lightmap at all, so the results
         // stay readable even when the fill does not survive the render path.
         // This is the same approach the 1.7.10 XRay mods use.
+        //
+        // Two pixels wide: at scan range the clusters are far away, and a
+        // single-pixel line is thin enough to disappear into the terrain noise
+        // - which matters most for dark ores, whose outline is the only part
+        // that is visible at all.
+        GL11.glLineWidth(OUTLINE_WIDTH);
         buffer.startDrawing(GL11.GL_LINES);
         int rootsDrawn = 0;
         for (final ScanResult result : results) {
@@ -863,6 +900,7 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
             rootsDrawn++;
         }
         buffer.draw();
+        GL11.glLineWidth(1f);
         diagRootsDrawn += rootsDrawn;
 
         // Once, a few frames in, report what the renderer was actually handed.
@@ -1117,7 +1155,15 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
         final float r = ((color >> 16) & 0xFF) / 255f;
         final float g = ((color >> 8) & 0xFF) / 255f;
         final float b = (color & 0xFF) / 255f;
-        final float a = Math.max(MIN_ALPHA, Math.max(BASE_ALPHA, result.getAlphaOverride()) * focusScale);
+        float a = Math.max(MIN_ALPHA, Math.max(BASE_ALPHA, result.getAlphaOverride()) * focusScale);
+
+        if (isDarkColor(color)) {
+            // A dark fill over dark stone is a no-op at any alpha, but a denser
+            // fill still separates the ore from mid-tone terrain: the blend
+            // pulls the background toward the ore's color, so the interior
+            // reads as a solid dark volume inside the bright rim below.
+            a = Math.max(a, DARK_FILL_ALPHA);
+        }
 
         // Full brightness. Without this the vertices carry no lightmap
         // coordinates, and the shader backend GTNH ships (Angelica/GLSM)
@@ -1132,6 +1178,65 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
     }
 
     /**
+     * Whether a color is dark enough that a translucent fill of it cannot be
+     * told apart from the terrain it is drawn over.
+     */
+    private static boolean isDarkColor(final int color) {
+        return luminance(color) < DARK_COLOR_LUMINANCE;
+    }
+
+    /** Rec. 709 relative luminance of an {@code 0xRRGGBB} color, in {@code 0..1}. */
+    private static float luminance(final int color) {
+        final float r = ((color >> 16) & 0xFF) / 255f;
+        final float g = ((color >> 8) & 0xFF) / 255f;
+        final float b = (color & 0xFF) / 255f;
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b;
+    }
+
+    /**
+     * Blends one channel toward white by {@code mix}, returning it as a 0..255
+     * channel value.
+     * <p>
+     * Mixing toward white rather than adding a constant keeps the hue: adding
+     * 0x30 to a near-black color leaves it near-black, and adding it to an
+     * already bright color clips. Mixing raises every dark channel
+     * proportionally, so coal's rim comes out a clearly visible grey rather
+     * than the same black with slightly different numbers.
+     */
+    private static int mixTowardWhite(final int channel, final float mix) {
+        return Math.min(255, Math.round(channel + (255 - channel) * mix));
+    }
+
+    /**
+     * The rim color used for a dark result: the ore's own hue lifted to
+     * {@link #DARK_COLOR_RIM_LUMINANCE}.
+     * <p>
+     * Lifting by luminance rather than by a fixed channel offset is what makes
+     * this work for coal. Coal is {@code 0x1A1A1A}; a fixed {@code +0x30}
+     * offset leaves it at {@code 0x4A4A4A}, still darker than the lit stone
+     * around it and therefore invisible. Scaling the color up until its
+     * luminance reaches the target keeps the hue (a slightly warm grey for
+     * coal, a dark red for nether quartz redstone variants) while guaranteeing
+     * the rim is brighter than the terrain.
+     */
+    private static int rimColor(final int color) {
+        final float current = luminance(color);
+        // Pure black has no hue to scale, so it is lifted to a neutral grey.
+        final float scale = current <= 0.0001f ? 0f : DARK_COLOR_RIM_LUMINANCE / current;
+        final int r = liftChannel((color >> 16) & 0xFF, scale, current <= 0.0001f);
+        final int g = liftChannel((color >> 8) & 0xFF, scale, current <= 0.0001f);
+        final int b = liftChannel(color & 0xFF, scale, current <= 0.0001f);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static int liftChannel(final int channel, final float scale, final boolean pureBlack) {
+        if (pureBlack) {
+            return Math.round(DARK_COLOR_RIM_LUMINANCE * 255f);
+        }
+        return Math.min(255, Math.round(channel * scale));
+    }
+
+    /**
      * Draws the twelve edges of a result's bounding box as opaque lines.
      * <p>
      * This exists as a guaranteed-visible companion to the translucent fill:
@@ -1141,21 +1246,33 @@ public final class ScanResultProviderBlock extends AbstractScanResultProvider {
      */
     private static void drawOutline(final ScanResultBlock result, final Tessellator buffer) {
         final AxisAlignedBB bounds = result.bounds;
-        final double x0 = bounds.minX - 0.002;
-        final double y0 = bounds.minY - 0.002;
-        final double z0 = bounds.minZ - 0.002;
-        final double x1 = bounds.maxX + 0.002;
-        final double y1 = bounds.maxY + 0.002;
-        final double z1 = bounds.maxZ + 0.002;
-
+        // The inset is larger for dark colors because their rim is what makes
+        // them visible at all; keeping the same 0.002 offset would let the fill
+        // z-fight it away on the surfaces facing the viewer.
         final int color = result.getColor();
+        final boolean dark = isDarkColor(color);
+        final double inset = dark ? 0.004 : 0.002;
+        final double x0 = bounds.minX - inset;
+        final double y0 = bounds.minY - inset;
+        final double z0 = bounds.minZ - inset;
+        final double x1 = bounds.maxX + inset;
+        final double y1 = bounds.maxY + inset;
+        final double z1 = bounds.maxZ + inset;
+
         // Opaque so the outline never depends on the blend state. Bright colors
-        // only need a small lift to stand out against the terrain behind them.
-        buffer.setColorRGBA(
-            Math.min(255, ((color >> 16) & 0xFF) + 0x30),
-            Math.min(255, ((color >> 8) & 0xFF) + 0x30),
-            Math.min(255, (color & 0xFF) + 0x30),
-            255);
+        // only need a small lift to stand out; a dark ore color needs a real
+        // one, because the whole point of the rim is to be visible where the
+        // fill cannot be.
+        if (dark) {
+            final int rim = rimColor(color);
+            buffer.setColorRGBA((rim >> 16) & 0xFF, (rim >> 8) & 0xFF, rim & 0xFF, 255);
+        } else {
+            buffer.setColorRGBA(
+                Math.min(255, ((color >> 16) & 0xFF) + 0x30),
+                Math.min(255, ((color >> 8) & 0xFF) + 0x30),
+                Math.min(255, (color & 0xFF) + 0x30),
+                255);
+        }
         buffer.setBrightness(FULL_BRIGHTNESS);
 
         // Bottom face.

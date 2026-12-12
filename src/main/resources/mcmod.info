@@ -1,14 +1,14 @@
 [
 {
   "modid": "scannable",
-  "name": "Scannable",
-  "description": "Scan the area for points of interest.",
+  "name": "Scannable (1.7.10-GTNH特供版)",
+  "description": "Scan the area for points of interest. 1.7.10-GTNH特供版 fork with GregTech ore support.",
   "version": "${version}",
   "mcversion": "${mcversion}",
-  "url": "https://github.com/MightyPirates/Scannable",
+  "url": "https://github.com/WAP2080560553/Scannable-1.7.10-GTNH",
   "updateUrl": "",
   "authorList": ["Sangar"],
-  "credits": "Ported to 1.7.10 with GregTech ore support.",
+  "credits": "Original mod by Sangar (MightyPirates). 1.7.10-GTNH特供版 fork maintained by WAP2080560553; GregTech ore support, GTNH 2.9.2 verification and dark-ore visibility.",
   "logoFile": "",
   "screenshots": [],
   "parent": "",
