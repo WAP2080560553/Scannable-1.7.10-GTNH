@@ -452,15 +452,18 @@ public final class Settings {
             "Block states considered rare, in the form 'modid:name[property=value,...]'.");
         oreColors = config.getStringList("oreColors", "scanning", oreColors,
             "Colors used for ores, in the form 'oreName=0xRRGGBB'.");
-        final String[] migratedOreColors = migrateOreColors(oreColors);
-        if (migratedOreColors != oreColors) {
-            // Write the migrated table back, so the file the player sees matches
-            // what the mod is using and the rewrite happens only once.
-            final Property property = config.getCategory("scanning").get("oreColors");
-            if (property != null) {
-                property.set(migratedOreColors);
+        if (migrating) {
+            // Only on the one-time upgrade pass. Running it on every load would
+            // mean a player who deliberately sets coal back to its old dark
+            // color gets it overwritten again on the next launch.
+            final String[] migratedOreColors = migrateOreColors(oreColors);
+            if (migratedOreColors != oreColors) {
+                final Property property = config.getCategory("scanning").get("oreColors");
+                if (property != null) {
+                    property.set(migratedOreColors);
+                }
+                oreColors = migratedOreColors;
             }
-            oreColors = migratedOreColors;
         }
         fluidBlacklist = config.getStringList("fluidBlacklist", "scanning", fluidBlacklist,
             "Fluid names that may never be scanned.");
