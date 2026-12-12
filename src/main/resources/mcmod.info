@@ -1,0 +1,18 @@
+[
+{
+  "modid": "scannable",
+  "name": "Scannable",
+  "description": "Scan the area for points of interest.",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "https://github.com/MightyPirates/Scannable",
+  "updateUrl": "",
+  "authorList": ["Sangar"],
+  "credits": "Ported to 1.7.10 with GregTech ore support.",
+  "logoFile": "",
+  "screenshots": [],
+  "parent": "",
+  "useDependencyInformation": true,
+  "dependencies": []
+}
+]

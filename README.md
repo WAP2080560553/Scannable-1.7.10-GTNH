@@ -1,35 +1,96 @@
-# Scannable
+# Scannable — **1.7.10-GTNH特供版（GTNH-2.9.2，JAVA25，已验证）**
 
-[![build](https://img.shields.io/github/actions/workflow/status/MightyPirates/Scannable/build.yml?label=build)](https://github.com/MightyPirates/Scannable/actions/workflows/build.yml)
-[![game tests](https://img.shields.io/github/actions/workflow/status/MightyPirates/Scannable/test-report.yml?label=game%20tests)](https://github.com/MightyPirates/Scannable/actions/workflows/test-report.yml)
-[![curseforge](https://img.shields.io/curseforge/dt/266784?label=curseforge&color=f16436&logo=curseforge&logoColor=white)](https://www.curseforge.com/minecraft/mc-mods/scannable)
-[![modrinth](https://img.shields.io/modrinth/dt/scannable?label=modrinth&color=1bd96a&logo=modrinth&logoColor=white)](https://modrinth.com/mod/scannable)
-![loaders](https://img.shields.io/badge/loaders-Fabric%20%7C%20NeoForge-blueviolet)
+> **This is the 1.7.10-GTNH special edition（特供版）: a 1.7.10 port of Scannable for GregTech: New Horizons 2.9.2, verified on Java 25.**
 
-Scannable is a Minecraft mod that adds a single scanner item and a couple of scanner modules. Using the scanner will bring up a couple of overlays highlighting nearby points of interest, such as animals, monsters and ores, depending on the installed modules.
+[中文说明见 [README.zh-CN.md](README.zh-CN.md).]
 
-## License / Use in Modpacks
-This mod is [licensed under the **MIT license**](LICENSE). All **assets are public domain**, unless otherwise stated; all are free to be distributed as long as the license / source credits are kept. This means you can use this mod in any mod pack **as you please**. I'd be happy to hear about you using it, though, just out of curiosity.
+Scannable adds a scanner item and a set of scanner modules. Using the scanner
+brings up overlays that highlight nearby points of interest — animals, monsters,
+ores, fluids, blocks and structures — depending on which modules are installed.
 
-## Extending
-In general, please refer to [the API](common/src/main/java/li/cil/scannable/api), everything you need to know should be explained in the Javadoc of the API classes and interfaces. The scan result provider API allows registering custom scanning logic, you can provide custom scanner modules by providing a scan result provider as a capability of an item.
+This fork ports the mod to Minecraft 1.7.10 for GTNH, adds GregTech ore support,
+and keeps the original MIT license.
 
-### Gradle
-To add a dependency to Scannable for use in your mod, add the following to your `build.gradle`:
+## What this fork adds
 
-```groovy
-repositories {
-    exclusiveContent {
-        forRepository { maven("https://cursemaven.com") }
-        filter { includeGroup("curse.maven") }
-    }
-}
-dependencies {
-    // Fabric and NeoForge
-    modImplementation("curse.maven:scannable-266784:<file-id>")
-}
+- **1.7.10 port.** Rebuilt against Forge 1.7.10 with the RetroFuturaGradle
+  toolchain, so it loads on GTNH 2.9.2 alongside GregTech 5 Unofficial.
+- **GregTech ore support.** A dedicated ore adapter reads GT's own ore
+  dictionaries, so scanner results follow GT's material naming and colors
+  instead of vanilla ore blocks. Ore variants (normal / small / rare) map to
+  GT's own `ore.mix.*` names.
+- **Opaque outline.** Results are drawn with an opaque wireframe on top of the
+  translucent fill, so they stay visible even where the fill is dropped by
+  shaders.
+- **Scan results no longer vanish.** Results are released in waves driven by
+  time rather than by a flag that the charging state could clear, and charging
+  no longer cancels an in-flight scan.
+
+## Requirements
+
+| | |
+|---|---|
+| Minecraft | 1.7.10 |
+| Loader | Forge (GTNH 2.9.2 ships this) |
+| Java | 25 (verified), Java 8 for the compile toolchain |
+| GregTech | Optional; GT 5.09.54.277 tested |
+| CoFH Core / IC2 | Optional; charged-scanner support only |
+
+The mod works without GregTech, CoFH Core and IC2. Those integrations are
+detected at runtime.
+
+## Installation
+
+1. Download the jar from [Releases](../../releases).
+2. Drop it into `.minecraft/mods` (or your GTNH instance's `mods` folder).
+3. Remove any other Scannable jar — only one version may be installed.
+
+## Downloads and versioning
+
+Every release is built by GitHub Actions and attached to a tagged release:
+
+- Tag and version both follow `1.0.0-GTNH`, `1.0.1-GTNH`, `1.0.2-GTNH`, …
+- The patch digit goes up by one for every change; the jar name carries the same
+  version, so a downloaded file always matches its release tag.
+- Each release description summarizes what changed since the previous one.
+
+Builds are unsigned and reproducible from the tag: the workflow compiles with
+the checked-in Gradle wrapper against the public GTNH Maven, with no local mod
+jars required.
+
+## Building from source
+
+```bash
+./gradlew build
 ```
 
-Replace `<file-id>` with the ID of the file you want to build against, which you can
-find on the [CurseForge files page](https://www.curseforge.com/minecraft/mc-mods/scannable/files)
-(the last path segment of a file download URL).
+The jar lands in `build/libs/`. Optional integrations resolve in one of two
+ways, and either works on its own:
+
+- `-PgtnhModsDir="<path to your GTNH mods folder>"` compiles against the real
+  jars, which keeps the compile classpath identical to the runtime one.
+- With no such folder, GregTech and GTNHLib are pulled from the public GTNH
+  Maven, and CoFH Core / IC2 fall back to compile-only stubs in `stubs/`. The
+  stubs are never packaged into the jar.
+
+To build a specific version, pass it in: `./gradlew build -PmodVersion=1.0.2-GTNH`.
+
+## License
+
+MIT, as the original — see [LICENSE](LICENSE), which keeps the original
+copyright notice:
+
+> Copyright (c) 2017-2026 Florian "Sangar" Nücke
+
+All images, textures and localization strings remain public domain (CC0 1.0)
+per the original license. This fork's additions are released under the same MIT
+terms. Modpacks may use this mod freely; keeping the license and credits is all
+that is asked.
+
+## Credits
+
+- **Sangar (MightyPirates)** — original Scannable, its API and its assets.
+- The GTNH team — GregTech, GTNHLib and the 1.7.10 toolchain this port builds on.
+
+Not affiliated with or endorsed by the original author. Bug reports about this
+port belong here, not upstream.

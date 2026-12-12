@@ -1,211 +1,174 @@
-import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import net.fabricmc.loom.api.LoomGradleExtensionAPI
-import net.fabricmc.loom.task.RemapJarTask
-
 plugins {
-    java
-    alias(libs.plugins.architectury)
-    alias(libs.plugins.loom) apply false
-    alias(libs.plugins.shadow) apply false
-    alias(libs.plugins.spotless)
+    id("java-library")
+    id("eclipse")
+    id("com.gtnewhorizons.retrofuturagradle") version "2.0.6"
 }
 
-val modId = providers.gradleProperty("modId").get()
-val modVersion = providers.gradleProperty("modVersion").get()
-val mavenGroup = providers.gradleProperty("mavenGroup").get()
-val enabledPlatforms = providers.gradleProperty("enabledPlatforms").get()
-val minecraftVersion: String = libs.versions.minecraft.get()
+group = "li.cil.scannable"
 
-subprojects {
-    apply(plugin = "java")
-    apply(plugin = "pmd")
-    apply(plugin = rootProject.libs.plugins.architectury.get().pluginId)
-    apply(plugin = rootProject.libs.plugins.loom.get().pluginId)
+// The mod version. Bumped by one patch digit for every change, so the release
+// tag, the jar name and the GitHub release all agree.
+version = providers.gradleProperty("modVersion").getOrElse("1.0.0-GTNH")
 
-    version = "${modVersion}+${gitRef()}"
-    group = mavenGroup
-    base.archivesName.set("${modId}-MC${minecraftVersion}-${project.name}")
-
-    architectury {
-        minecraft = minecraftVersion
-    }
-
-    configure<LoomGradleExtensionAPI> {
-        silentMojangMappingsLicense()
-    }
-
-    repositories {
-        exclusiveContent {
-            forRepository { maven("https://maven.parchmentmc.org") }
-            filter { includeGroupByRegex("org\\.parchmentmc.*") }
-        }
-        exclusiveContent {
-            forRepository { maven("https://api.modrinth.com/maven") }
-            filter { includeGroup("maven.modrinth") }
-        }
-        exclusiveContent {
-            forRepository { maven("https://maven.blamejared.com") }
-            filter { includeGroup("mezz.jei") }
-        }
-    }
-
-    dependencies {
-        "minecraft"(rootProject.libs.minecraft)
-        val loom = project.extensions.getByName<LoomGradleExtensionAPI>("loom")
-        "mappings"(loom.layered {
-            officialMojangMappings { nameSyntheticMembers = true }
-            parchment("org.parchmentmc.data:parchment-${rootProject.libs.versions.parchment.minecraft.get()}:${rootProject.libs.versions.parchment.mappings.get()}@zip")
-        })
-        "compileOnly"("com.google.code.findbugs:jsr305:3.0.2")
-    }
-
-    configureJava()
-    configurePmd()
-    embedLicenses()
-    configureIdeaExcludes()
+base {
+    archivesName.set("scannable-1.7.10")
 }
 
-val projectConfigurations = mapOf(
-    "fabric" to "Fabric",
-    "neoforge" to "NeoForge"
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(8))
+    }
+    withSourcesJar()
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+}
+
+minecraft {
+    mcVersion.set("1.7.10")
+    username.set("Developer")
+    extraRunJvmArguments.add("-ea:li.cil.scannable")
+}
+
+repositories {
+    maven {
+        name = "CleanroomMC Maven"
+        url = uri("https://maven.cleanroommc.com")
+    }
+    maven {
+        name = "GTNH Maven"
+        url = uri("https://nexus.gtnewhorizons.com/repository/public/")
+    }
+}
+
+// --------------------------------------------------------------------------- //
+// Optional integrations.
+//
+// The mod works without GregTech, CoFH Core and IC2: it detects them at runtime
+// (see integration/*). They are only needed on the compile classpath, because
+// the integration classes reference their types directly.
+//
+// Two sources are supported, and either can be used on its own:
+//
+//  1. A local GTNH instance, via -PgtnhModsDir=<path to the mods folder>. This
+//     is what a developer normally uses and it is what keeps the compile
+//     classpath identical to the runtime one.
+//  2. Public Maven. GregTech and GTNHLib are published on the GTNH Nexus and
+//     are resolved from there when the local jar is missing. CoFH Core and IC2
+//     are *not* published to any public repository, so for those two the build
+//     falls back to the compile-only stubs in stubs/ (see the note there).
+//
+// CI uses source 2, which is why a clean checkout builds with no local setup.
+// --------------------------------------------------------------------------- //
+
+val gtnhModsDir: String = providers.gradleProperty("gtnhModsDir").getOrElse("")
+
+/** A compile-only dependency available either as a local jar or from Maven. */
+class OptionalDependency(
+    val localJarName: String,
+    val mavenCoordinate: String?
 )
 
-for (platform in enabledPlatforms.split(',')) {
-    project(":$platform") {
-        apply(plugin = rootProject.libs.plugins.shadow.get().pluginId)
+val optionalDependencies = listOf(
+    OptionalDependency("gregtech-5.09.54.277.jar", "com.github.GTNewHorizons:GT5-Unofficial:5.09.54.277"),
+    OptionalDependency("gtnhlib-0.11.58.jar", "com.github.GTNewHorizons:GTNHLib:0.11.58"),
+    OptionalDependency("CoFHCore-[1.7.10]3.1.4-329.jar", null),
+    OptionalDependency("industrialcraft-2-2.2.828-experimental.jar", null)
+)
 
-        architectury {
-            platformSetupLoomIde()
-            loader(platform)
-        }
+val localOptionalJars = optionalDependencies.map { file("$gtnhModsDir/${it.localJarName}") }
+val missingFromLocal = optionalDependencies.filterIndexed { index, _ ->
+    !localOptionalJars[index].isFile
+}
 
-        configure<LoomGradleExtensionAPI> {
-            runs {
-                named("client") { programArguments.addAll(devPlayerArgs()) }
-            }
-        }
-
-        val common = configurations.create("common")
-        val shadowBundle = configurations.create("shadowBundle")
-
-        configurations {
-            common.isCanBeResolved = true
-            common.isCanBeConsumed = false
-
-            compileClasspath.get().extendsFrom(common)
-            runtimeClasspath.get().extendsFrom(common)
-            getByName("development${projectConfigurations[platform]}").extendsFrom(common)
-
-            shadowBundle.isCanBeResolved = true
-            shadowBundle.isCanBeConsumed = false
-        }
-
-        dependencies {
-            common(project(path = ":common", configuration = "namedElements")) { isTransitive = false }
-            shadowBundle(
-                project(
-                    path = ":common",
-                    configuration = "transformProduction${projectConfigurations[platform]}"
-                )
-            ) { isTransitive = false }
-        }
-
-        tasks {
-            withType<ShadowJar> {
-                exclude("architectury.common.json")
-                configurations = listOf(shadowBundle)
-                archiveClassifier.set("dev-shadow")
-            }
-
-            withType<RemapJarTask> {
-                val shadowJarTask = getByName<ShadowJar>("shadowJar")
-                inputFile.set(shadowJarTask.archiveFile)
-                dependsOn(shadowJarTask)
-                archiveClassifier.set(null as String?)
-            }
-
-            jar {
-                archiveClassifier.set("dev")
-            }
-        }
-
-        (components["java"] as AdhocComponentWithVariants)
-            .withVariantsFromConfiguration(configurations["shadowRuntimeElements"]) {
-                skip()
-            }
+// CoFH Core and IC2 have no public artifact, so their stubs are compiled in
+// whenever the real jar is not present locally.
+//
+// The stubs share main's source set - they need Minecraft on their compile
+// classpath, which only main gets from the mod loader plugin - and are excluded
+// from every jar instead. Packaging them would be actively harmful: a stub
+// cofh.api.energy.IEnergyContainerItem in the mod jar would shadow the real
+// class from CoFH Core at runtime.
+val stubSourceDirs = buildList {
+    if (missingFromLocal.any { it.localJarName.startsWith("CoFHCore") }) {
+        add("stubs/cofh")
+    }
+    if (missingFromLocal.any { it.localJarName.startsWith("industrialcraft") }) {
+        add("stubs/ic2")
     }
 }
 
-for (platform in enabledPlatforms.split(',')) {
-    project(":gametest-$platform") {
-        architectury {
-            platformSetupLoomIde()
-            loader(platform)
-        }
-
-        val common = configurations.create("common")
-        val bundle = configurations.create("bundle")
-
-        configurations {
-            common.isCanBeResolved = true
-            common.isCanBeConsumed = false
-
-            compileClasspath.get().extendsFrom(common)
-            runtimeClasspath.get().extendsFrom(common)
-            getByName("development${projectConfigurations[platform]}").extendsFrom(common)
-
-            bundle.isCanBeResolved = true
-            bundle.isCanBeConsumed = false
-        }
-
-        dependencies {
-            common(project(path = ":gametest-common", configuration = "namedElements")) { isTransitive = false }
-            bundle(
-                project(
-                    path = ":gametest-common",
-                    configuration = "transformProduction${projectConfigurations[platform]}"
-                )
-            ) { isTransitive = false }
-        }
-
-        tasks.jar {
-            val bundleFiles = configurations["bundle"]
-            dependsOn(bundleFiles)
-            from(bundleFiles.elements.map { files -> files.map { zipTree(it) } }) {
-                exclude("architectury.common.json", "META-INF/MANIFEST.MF")
-            }
-            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        }
-    }
-}
-
-spotless {
+sourceSets.main {
     java {
-        target("**/src/*/java/li/cil/**/*.java")
-
-        licenseHeader("/* SPDX-License-Identifier: MIT */\n\n")
-
-        endWithNewline()
-        trimTrailingWhitespace()
-        removeUnusedImports()
-        indentWithSpaces()
-        importOrder("", "javax|java", "\\#")
-    }
-
-    format("packageInfo") {
-        target("**/src/*/java/li/cil/**/package-info.java")
-
-        licenseHeader("/* SPDX-License-Identifier: MIT */\n\n", "(/\\*\\*|//|@|package )")
+        stubSourceDirs.forEach { srcDir(it) }
     }
 }
 
-tasks.named("build") {
-    dependsOn("apiJar", "apiSourcesJar")
+dependencies {
+    compileOnly(files(localOptionalJars.filter { it.isFile }))
+
+    // Non-transitive on purpose: GT5-Unofficial's published POM declares a long
+    // list of siblings hosted only on CurseMaven, which would make the build
+    // depend on a third-party mirror for jars that are never actually needed
+    // here. Only the GregTech classes this mod references are required.
+    missingFromLocal
+        .mapNotNull { it.mavenCoordinate }
+        .forEach { compileOnly(it) { isTransitive = false } }
 }
 
-serializeArchitecturyTransforms()
-registerGameTestTask()
-registerPackageInfoTask()
-registerLintTask()
-registerApiJarTask(minecraftVersion)
-configureMavenPublishing(minecraftVersion, "https://github.com/MightyPirates/Scannable")
+tasks.processResources.configure {
+    val displayVersion = "1.7.10-" + project.version
+    inputs.property("version", displayVersion)
+    inputs.property("mcversion", "1.7.10")
+    filesMatching("mcmod.info") {
+        expand(mapOf("version" to displayVersion, "mcversion" to "1.7.10"))
+    }
+}
+
+tasks.named<Jar>("jar").configure {
+    manifest {
+        attributes(
+            mapOf(
+                "Specification-Title" to "Scannable",
+                "Specification-Vendor" to "MightyPirates",
+                "Specification-Version" to project.version,
+                "Implementation-Title" to project.name,
+                "Implementation-Version" to project.version,
+                "Implementation-Vendor" to "MightyPirates"
+            )
+        )
+    }
+}
+
+// The stubs are compiled together with the mod but must never be packaged: a
+// stub cofh.api.energy.IEnergyContainerItem inside the mod jar would shadow the
+// real class from CoFH Core at runtime, and IC2 would break the same way. They
+// exist only to satisfy javac on a machine without those mods. Every jar task
+// (binary, dev, sources) drops them, and the main jar verifies it afterwards.
+val stubPackages = stubSourceDirs.map { it.removePrefix("stubs/") }
+
+tasks.withType<Jar>().configureEach {
+    stubPackages.forEach { exclude("$it/**") }
+}
+
+tasks.named<Jar>("jar").configure {
+    doLast {
+        if (stubPackages.isEmpty()) {
+            return@doLast
+        }
+        // Verify rather than assume, so a future refactor that drops the
+        // excludes above fails the build instead of shipping broken classes.
+        // An empty pattern set would match everything, hence the early return.
+        val jarFile = archiveFile.get().asFile
+        val leaked = stubPackages.flatMap { pkg ->
+            zipTree(jarFile).matching { include("$pkg/**") }.files.map { it.path }
+        }
+        if (leaked.isNotEmpty()) {
+            throw GradleException(
+                "Stub classes reached the jar: $leaked. " +
+                    "Stubs are compile-only and must not be packaged."
+            )
+        }
+    }
+}

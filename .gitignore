@@ -1,41 +1,26 @@
-#system
-.DS_Store
-
-# eclipse
-bin/
-*.launch
-.settings
-.metadata
-.classpath
-.project
-
-# idea
+# --- Gradle / Java ---
+.gradle/
+build/
 out/
+bin/
+!gradle/wrapper/gradle-wrapper.jar
+
+# --- IDE ---
+.idea/
+*.iml
 *.ipr
 *.iws
-*.iml
-.idea/
+.settings/
+.classpath
+.project
+.vscode/
 
-# gradle
-build/
-.gradle/
-
-# other
-eclipse/
-output/
-libs/
-classes/
-
-#vscode
-.vscode
-
-# Files from Forge MDK
-forge*changelog.txt
-
-# generated resources
-**/src/generated/resources/.cache/
-
-# minecraft
+# --- Minecraft dev workspace (RFG) ---
 run/
-logs/
-.architectury-transformer/
+runs/
+run-*/
+*.log
+
+# --- OS ---
+Thumbs.db
+.DS_Store

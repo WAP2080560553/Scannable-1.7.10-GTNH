@@ -1,5 +1,12 @@
-# Disable autocrlf on generated files, they always generate with LF
-# Add any extra files or paths here to make git stop saying they
-# are changed when only line endings change.
-src/generated/**/.cache/cache text eol=lf
-src/generated/**/*.json text eol=lf
+# Checkout every text file with LF endings, on every platform.
+#
+# The jar is a release artifact whose bytes are compared against the tagged
+# build, and resources such as .lang, .json and .fsh files are copied into it
+# verbatim. A CRLF checkout on Windows would therefore produce a different jar
+# than the Linux CI build from the same commit. Forcing LF keeps the two
+# identical, which is what makes "rebuild from the tag" verifiable.
+* text=auto eol=lf
+
+*.png binary
+*.ogg binary
+*.jar binary
