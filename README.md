@@ -1,6 +1,6 @@
-# Scannable — **1.7.10-GTNH特供版（GTNH-2.9.2，JAVA25，已验证）**
+# Scannable — **1.7.10-GTNH Special Edition**
 
-> **This is the 1.7.10-GTNH special edition（特供版）: a 1.7.10 port of Scannable for GregTech: New Horizons 2.9.2, verified on Java 25.**
+> **This is the 1.7.10-GTNH Special Edition: a 1.7.10 port of Scannable for GregTech: New Horizons 2.9.2, verified on Java 25.**
 
 [中文说明见 [README.zh-CN.md](README.zh-CN.md).]
 
