@@ -9,7 +9,8 @@ brings up overlays that highlight nearby points of interest — animals, monster
 ores, fluids, blocks and structures — depending on which modules are installed.
 
 This fork ports the mod to Minecraft 1.7.10 for GTNH, adds GregTech ore support,
-and keeps the original MIT license.
+and is released under the **MITNC-1.0 (MIT + NO CLAUDE)** license, with the
+original MIT notice preserved for the upstream Scannable code.
 
 ## What this fork adds
 
@@ -80,15 +81,20 @@ To build a specific version, pass it in: `./gradlew build -PmodVersion=1.0.3-GTN
 
 ## License
 
-MIT, as the original — see [LICENSE](LICENSE), which keeps the original
-copyright notice:
+This fork is released under the **MIT + NO CLAUDE License (MITNC-1.0)** — see
+[LICENSE](LICENSE) for the full text. It is MIT-style permissive terms for
+everyone except **Anthropic, PBC and its affiliates**: the license adds a "NO
+CLAUDE" exclusion that reserves all rights against them, so MITNC-1.0 is a
+source-available license rather than an OSI-approved open-source license.
+
+The original Scannable code and assets remain under the MIT License, and its
+copyright notice is preserved in [LICENSE](LICENSE):
 
 > Copyright (c) 2017-2026 Florian "Sangar" Nücke
 
 All images, textures and localization strings remain public domain (CC0 1.0)
-per the original license. This fork's additions are released under the same MIT
-terms. Modpacks may use this mod freely; keeping the license and credits is all
-that is asked.
+per the original license. Modpacks may use this mod freely; keeping the license
+and credits is all that is asked.
 
 ## Credits
 

@@ -6,7 +6,7 @@
 
 Scannable 添加了一个扫描仪物品和一组扫描模块。使用扫描仪会显示叠加层，按已安装的模块高亮附近的兴趣点——动物、怪物、矿物、流体、方块和结构。
 
-本分支将模组移植到 Minecraft 1.7.10 以适配 GTNH，加入格雷科技矿物支持，并沿用原作者的 MIT 协议。
+本分支将模组移植到 Minecraft 1.7.10 以适配 GTNH，加入格雷科技矿物支持，并以 **MITNC-1.0（MIT + NO CLAUDE）** 协议发布，上游 Scannable 代码的原始 MIT 声明仍然保留。
 
 ## 本分支新增内容
 
@@ -58,11 +58,13 @@ Scannable 添加了一个扫描仪物品和一组扫描模块。使用扫描仪�
 
 ## 协议
 
-沿用原作的 MIT 协议——见 [LICENSE](LICENSE)，其中保留原始版权声明：
+本分支以 **MIT + NO CLAUDE 协议（MITNC-1.0）** 发布——完整文本见 [LICENSE](LICENSE)。它对除 **Anthropic, PBC 及其关联方** 之外的所有人保持 MIT 式的宽松条款：协议中的「NO CLAUDE」排除条款保留了对 Anthropic 的一切权利，因此 MITNC-1.0 属于源代码可用（source-available）协议，而非 OSI 认证的开源协议。
+
+原始 Scannable 代码与素材仍为 MIT 协议，其版权声明保留在 [LICENSE](LICENSE) 中：
 
 > Copyright (c) 2017-2026 Florian "Sangar" Nücke
 
-所有图像、贴图与本地化文本按原协议保持公有领域（CC0 1.0）。本分支的改动同样以 MIT 发布。整合包可自由使用本模组，只需保留协议与署名。
+所有图像、贴图与本地化文本按原协议保持公有领域（CC0 1.0）。整合包可自由使用本模组，只需保留协议与署名。
 
 ## 致谢
 
